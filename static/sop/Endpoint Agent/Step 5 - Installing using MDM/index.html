@@ -129,6 +129,26 @@
 
       <div class="callout warn"><span class="ico">⚠️</span><div><span class="ct">Paste the requirement strings exactly</span> macOS silently ignores a filter or PPPC entry whose requirement does not match the signed binary. Old profiles built for Team ID <code>W8FHSH4RM5</code> (<code>ai.quilr.agent.sentinel*</code>) do not cover the current build. To confirm against an installed Mac: <code>codesign -dr - /Applications/QuilrAIProxy.app</code>.</div></div>
 
+      <h2 id="mac-preinstall">macOS pre-install script</h2>
+      <p>Every macOS tab below uses the same pre-install script — the bundle&rsquo;s <code>intune-preinstall.sh.template</code>. Before pasting it into your MDM, edit the two values at the top:</p>
+      <ul>
+        <li><code>TENANT_ID</code> — your tenant UUID (from Quilr support).</li>
+        <li><code>ENV_NAME</code> — your Quilr environment. A known value installs <strong>offline</strong> (<code>discover_skip: true</code>, backend and DLP URLs written into the hand-off file). Leave it empty (<code>""</code>) to use online discovery instead.</li>
+      </ul>
+      <div class="table-wrap"><table>
+        <thead><tr><th><code>ENV_NAME</code></th><th>Backend (<code>QUILR_BACKEND_BASE_URL</code>)</th><th>DLP (<code>QUILR_DLP_ENDPOINT</code>)</th></tr></thead>
+        <tbody>
+          <tr><td><code>usprod</code></td><td><code>https://app.quilrai.com</code></td><td><code>https://dlpone.quilrai.com</code></td></tr>
+          <tr><td><code>uspoc</code></td><td><code>https://app.quilr.ai</code></td><td><code>https://dlpone.quilr.ai</code></td></tr>
+          <tr><td><code>secure</code></td><td><code>https://secure.quilr.ai</code></td><td><code>https://dlpone.quilr.ai</code></td></tr>
+          <tr><td><code>india-prod</code></td><td><code>https://platform.quilrai.com</code></td><td><code>https://dlp-platform.quilrai.com</code></td></tr>
+          <tr><td><code>quartz</code></td><td><code>https://quartz.quilr.ai</code></td><td><code>https://dlpone.quilr.ai</code></td></tr>
+          <tr><td><code>preprod</code></td><td><code>https://preprod.quilr.ai</code></td><td><code>https://dlppreprod.quilr.ai</code></td></tr>
+          <tr><td><code>""</code> (empty / unknown)</td><td colspan="2">Online — the agent uses discovery (<code>discover_skip: false</code>)</td></tr>
+        </tbody>
+      </table></div>
+      <p>The script writes the tenant ID to <code>/Library/Application Support/QuilrAI/tenant_id</code> (read by every installer variant) and the hand-off file <code>/tmp/quilr-endpoint-agent.json</code>. It always exits 0, so it never blocks the install.</p>
+
       <div class="tabs">
         <div class="tab-btns">
           <button class="tab-btn active" data-tab="intune-win"> Intune · Windows</button>
@@ -207,9 +227,56 @@
             <p><strong>Apps → Add → macOS app (PKG)</strong>, upload <code>quilr-endpoint-agent-installer.pkg</code>. In the <em>Pre-install script</em> section, inject the tenant config:</p>
             <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>bash · pre-install</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>#!/bin/bash
-TENANT="<span class="v">&lt;TENANT-ID&gt;</span>"
-printf '{"tenant_id":"%s","discover_skip":false}\n' "$TENANT" &gt; /tmp/quilr-endpoint-agent.json
+<span class="c"># stage-tenant.sh — pre-stage the QuilrAI tenant so the pkg installs silently.</span>
+<span class="c"># Safe to run repeatedly; never blocks an install (always exits 0).</span>
+set -u
+
+<span class="c"># ── EDIT THESE ───────────────────────────────────────────────────────────────</span>
+TENANT_ID="<span class="v">&lt;tenant_id&gt;</span>"   <span class="c"># your tenant UUID</span>
+ENV_NAME="<span class="v">usprod</span>"                                   <span class="c"># usprod|preprod|secure|…  ("" = online/discovery)</span>
+<span class="c"># ─────────────────────────────────────────────────────────────────────────────</span>
+
+SUP="/Library/Application Support/QuilrAI"
+HANDOFF="/tmp/quilr-endpoint-agent.json"
+
+log(){ echo "[stage-tenant] $*"; }
+
+<span class="c"># 1) Persistent tenant_id file — honored by ALL installer variants, every run.</span>
+mkdir -p "$SUP"
+printf '%s\n' "$TENANT_ID" &gt; "$SUP/tenant_id"
+chown root:wheel "$SUP/tenant_id" 2&gt;/dev/null || true
+chmod 644 "$SUP/tenant_id"
+log "wrote $SUP/tenant_id (fp=$(printf '%s' "$TENANT_ID" | shasum -a 256 | cut -c1-8))"
+
+<span class="c"># 2) env → backend/DLP URL map (offline install without contacting Discovery).</span>
+case "$ENV_NAME" in
+  quartz)     B="https://quartz.quilr.ai";      D="https://dlpone.quilr.ai" ;;
+  preprod)    B="https://preprod.quilr.ai";     D="https://dlppreprod.quilr.ai" ;;
+  usprod)     B="https://app.quilrai.com";      D="https://dlpone.quilrai.com" ;;
+  uspoc)      B="https://app.quilr.ai";         D="https://dlpone.quilr.ai" ;;
+  secure)     B="https://secure.quilr.ai";      D="https://dlpone.quilr.ai" ;;
+  india-prod) B="https://platform.quilrai.com"; D="https://dlp-platform.quilrai.com" ;;
+  *)          B=""; D="" ;;   <span class="c"># unknown/empty → online (discovery) mode</span>
+esac
+
+<span class="c"># 3) Hand-off JSON (source-compiled installer). Offline when env URLs are known.</span>
+if [[ -n "$B" &amp;&amp; -n "$D" ]]; then
+  cat &gt; "$HANDOFF" &lt;&lt;EOF
+{
+  "tenant_id": "$TENANT_ID",
+  "discover_skip": true,
+  "env": { "QUILR_BACKEND_BASE_URL": "$B", "QUILR_DLP_ENDPOINT": "$D" }
+}
+EOF
+  log "wrote $HANDOFF (offline: discover_skip=true, env=$ENV_NAME)"
+else
+  printf '{ "tenant_id": "%s", "discover_skip": false }\n' "$TENANT_ID" &gt; "$HANDOFF"
+  log "wrote $HANDOFF (online: discover_skip=false)"
+fi
+chmod 600 "$HANDOFF" 2&gt;/dev/null || true
+
 exit 0</code></pre></div>
+            <p>Set <code>TENANT_ID</code> and <code>ENV_NAME</code> — see <a href="#mac-preinstall">macOS pre-install script</a>.</p>
             <p>Assign to the same device group; confirm under <strong>Apps → Device install status</strong>.</p>
           </div>
 
@@ -240,11 +307,58 @@ security find-certificate -a /Library/Keychains/System.keychain | grep -i quilr 
             <div class="part-head"><span class="part-badge">2</span><h3>Package + install policy (deploy second)</h3></div>
             <h4>Pre-install script</h4>
             <p><strong>Settings → Computer Management → Scripts → New</strong>, name &ldquo;Quilr — Write tenant config (pre-install)&rdquo;:</p>
-            <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>bash</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
+            <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>bash · pre-install</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>#!/bin/bash
-TENANT="<span class="v">&lt;TENANT-ID&gt;</span>"
-printf '{"tenant_id":"%s","discover_skip":false}\n' "$TENANT" &gt; /tmp/quilr-endpoint-agent.json
+<span class="c"># stage-tenant.sh — pre-stage the QuilrAI tenant so the pkg installs silently.</span>
+<span class="c"># Safe to run repeatedly; never blocks an install (always exits 0).</span>
+set -u
+
+<span class="c"># ── EDIT THESE ───────────────────────────────────────────────────────────────</span>
+TENANT_ID="<span class="v">&lt;tenant_id&gt;</span>"   <span class="c"># your tenant UUID</span>
+ENV_NAME="<span class="v">usprod</span>"                                   <span class="c"># usprod|preprod|secure|…  ("" = online/discovery)</span>
+<span class="c"># ─────────────────────────────────────────────────────────────────────────────</span>
+
+SUP="/Library/Application Support/QuilrAI"
+HANDOFF="/tmp/quilr-endpoint-agent.json"
+
+log(){ echo "[stage-tenant] $*"; }
+
+<span class="c"># 1) Persistent tenant_id file — honored by ALL installer variants, every run.</span>
+mkdir -p "$SUP"
+printf '%s\n' "$TENANT_ID" &gt; "$SUP/tenant_id"
+chown root:wheel "$SUP/tenant_id" 2&gt;/dev/null || true
+chmod 644 "$SUP/tenant_id"
+log "wrote $SUP/tenant_id (fp=$(printf '%s' "$TENANT_ID" | shasum -a 256 | cut -c1-8))"
+
+<span class="c"># 2) env → backend/DLP URL map (offline install without contacting Discovery).</span>
+case "$ENV_NAME" in
+  quartz)     B="https://quartz.quilr.ai";      D="https://dlpone.quilr.ai" ;;
+  preprod)    B="https://preprod.quilr.ai";     D="https://dlppreprod.quilr.ai" ;;
+  usprod)     B="https://app.quilrai.com";      D="https://dlpone.quilrai.com" ;;
+  uspoc)      B="https://app.quilr.ai";         D="https://dlpone.quilr.ai" ;;
+  secure)     B="https://secure.quilr.ai";      D="https://dlpone.quilr.ai" ;;
+  india-prod) B="https://platform.quilrai.com"; D="https://dlp-platform.quilrai.com" ;;
+  *)          B=""; D="" ;;   <span class="c"># unknown/empty → online (discovery) mode</span>
+esac
+
+<span class="c"># 3) Hand-off JSON (source-compiled installer). Offline when env URLs are known.</span>
+if [[ -n "$B" &amp;&amp; -n "$D" ]]; then
+  cat &gt; "$HANDOFF" &lt;&lt;EOF
+{
+  "tenant_id": "$TENANT_ID",
+  "discover_skip": true,
+  "env": { "QUILR_BACKEND_BASE_URL": "$B", "QUILR_DLP_ENDPOINT": "$D" }
+}
+EOF
+  log "wrote $HANDOFF (offline: discover_skip=true, env=$ENV_NAME)"
+else
+  printf '{ "tenant_id": "%s", "discover_skip": false }\n' "$TENANT_ID" &gt; "$HANDOFF"
+  log "wrote $HANDOFF (online: discover_skip=false)"
+fi
+chmod 600 "$HANDOFF" 2&gt;/dev/null || true
+
 exit 0</code></pre></div>
+            <p>Set <code>TENANT_ID</code> and <code>ENV_NAME</code> — see <a href="#mac-preinstall">macOS pre-install script</a>.</p>
             <h4>Package &amp; policy</h4>
             <ol>
               <li><strong>Settings → Computer Management → Packages → New</strong> → upload <code>quilr-endpoint-agent-installer.pkg</code> (category &ldquo;Endpoint Security,&rdquo; priority 10)</li>
@@ -273,10 +387,56 @@ exit 0</code></pre></div>
             <p><strong>Library → Add Library Item → Custom App</strong>, name &ldquo;Quilr Endpoint Agent,&rdquo; upload the PKG. Paste the pre-install script:</p>
             <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>bash · pre-install</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>#!/bin/bash
-TENANT="<span class="v">&lt;TENANT-ID&gt;</span>"   <span class="c"># from Quilr support</span>
-printf '{"tenant_id":"%s","discover_skip":false}\n' "$TENANT" \
-  &gt; /tmp/quilr-endpoint-agent.json
+<span class="c"># stage-tenant.sh — pre-stage the QuilrAI tenant so the pkg installs silently.</span>
+<span class="c"># Safe to run repeatedly; never blocks an install (always exits 0).</span>
+set -u
+
+<span class="c"># ── EDIT THESE ───────────────────────────────────────────────────────────────</span>
+TENANT_ID="<span class="v">&lt;tenant_id&gt;</span>"   <span class="c"># your tenant UUID</span>
+ENV_NAME="<span class="v">usprod</span>"                                   <span class="c"># usprod|preprod|secure|…  ("" = online/discovery)</span>
+<span class="c"># ─────────────────────────────────────────────────────────────────────────────</span>
+
+SUP="/Library/Application Support/QuilrAI"
+HANDOFF="/tmp/quilr-endpoint-agent.json"
+
+log(){ echo "[stage-tenant] $*"; }
+
+<span class="c"># 1) Persistent tenant_id file — honored by ALL installer variants, every run.</span>
+mkdir -p "$SUP"
+printf '%s\n' "$TENANT_ID" &gt; "$SUP/tenant_id"
+chown root:wheel "$SUP/tenant_id" 2&gt;/dev/null || true
+chmod 644 "$SUP/tenant_id"
+log "wrote $SUP/tenant_id (fp=$(printf '%s' "$TENANT_ID" | shasum -a 256 | cut -c1-8))"
+
+<span class="c"># 2) env → backend/DLP URL map (offline install without contacting Discovery).</span>
+case "$ENV_NAME" in
+  quartz)     B="https://quartz.quilr.ai";      D="https://dlpone.quilr.ai" ;;
+  preprod)    B="https://preprod.quilr.ai";     D="https://dlppreprod.quilr.ai" ;;
+  usprod)     B="https://app.quilrai.com";      D="https://dlpone.quilrai.com" ;;
+  uspoc)      B="https://app.quilr.ai";         D="https://dlpone.quilr.ai" ;;
+  secure)     B="https://secure.quilr.ai";      D="https://dlpone.quilr.ai" ;;
+  india-prod) B="https://platform.quilrai.com"; D="https://dlp-platform.quilrai.com" ;;
+  *)          B=""; D="" ;;   <span class="c"># unknown/empty → online (discovery) mode</span>
+esac
+
+<span class="c"># 3) Hand-off JSON (source-compiled installer). Offline when env URLs are known.</span>
+if [[ -n "$B" &amp;&amp; -n "$D" ]]; then
+  cat &gt; "$HANDOFF" &lt;&lt;EOF
+{
+  "tenant_id": "$TENANT_ID",
+  "discover_skip": true,
+  "env": { "QUILR_BACKEND_BASE_URL": "$B", "QUILR_DLP_ENDPOINT": "$D" }
+}
+EOF
+  log "wrote $HANDOFF (offline: discover_skip=true, env=$ENV_NAME)"
+else
+  printf '{ "tenant_id": "%s", "discover_skip": false }\n' "$TENANT_ID" &gt; "$HANDOFF"
+  log "wrote $HANDOFF (online: discover_skip=false)"
+fi
+chmod 600 "$HANDOFF" 2&gt;/dev/null || true
+
 exit 0</code></pre></div>
+            <p>Set <code>TENANT_ID</code> and <code>ENV_NAME</code> — see <a href="#mac-preinstall">macOS pre-install script</a>.</p>
             <h4>Audit script (exit 0 = healthy)</h4>
             <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>bash · audit</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>#!/bin/bash
