@@ -86,7 +86,7 @@
           <tr><td><strong>Email Address</strong></td><td>The signed-in user&rsquo;s email</td><td>Empty &rarr; email-discovery hasn&rsquo;t resolved a persona; sign the user into the Quilr Console once.</td></tr>
           <tr><td><strong>Full Name</strong></td><td>Resolved from the IdP</td><td>Empty &rarr; same as Email; persona unresolved.</td></tr>
           <tr><td><strong>OS</strong></td><td>Detected platform (e.g. <code>Windows 11 Pro</code> / <code>Mac&nbsp;OS&nbsp;X:26_5_1</code>)</td><td>Wrong build &rarr; the agent reported a different OS than expected; usually just stale telemetry, rerun after a reboot.</td></tr>
-          <tr><td><strong>Status</strong></td><td><code>Enabled</code></td><td><code>Disabled</code> &rarr; the agent service is stopped. Restart it (Windows: <code>Start-Service QuilrAIAgent</code>, macOS: <code>sudo launchctl kickstart system/ai.quilr.sentinel</code>).</td></tr>
+          <tr><td><strong>Status</strong></td><td><code>Enabled</code></td><td><code>Disabled</code> &rarr; the agent service is stopped. Restart it (Windows: <code>Start-Service QuilrAIAgent</code>, macOS: <code>sudo launchctl kickstart -k system/com.quilrai.agent</code>).</td></tr>
           <tr><td><strong>Version</strong></td><td>Matches &ldquo;Latest Endpoint Version&rdquo; banner top-right</td><td>Stale &rarr; redeploy or wait for the next auto-update.</td></tr>
           <tr><td><strong>Installed On</strong></td><td>Today&rsquo;s date</td><td>Older &rarr; the new install didn&rsquo;t register a new device row; reinstall didn&rsquo;t replace the prior install.</td></tr>
           <tr><td><strong>Last Seen</strong></td><td>&ldquo;a few minutes ago&rdquo; / &ldquo;just now&rdquo;</td><td>&gt; 1 hour &rarr; agent process stopped or device offline. Tail <code>agent.log</code> for the last heartbeat error.</td></tr>
@@ -151,7 +151,7 @@ sudo grep -i 'quilr\|sentinel' /var/log/install.log | tail -n 100</code></pre></
             <div class="part-head"><span class="part-badge">2</span><h3>Daemons running</h3></div>
             <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>bash · sudo</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>pgrep -lf 'quilrai|quilrai-proxy'
-sudo launchctl print system/ai.quilr.sentinel       | grep -E 'state =|last exit'
+sudo launchctl print system/com.quilrai.agent       | grep -E 'state =|last exit'
 sudo launchctl print system/ai.quilr.quilrai-proxy  | grep -E 'state =|last exit'</code></pre></div>
             <div class="expect"><strong>Expected:</strong> at least two PIDs; <code>state = running</code> on both daemons; <code>last exit code = 0</code>.</div>
           </div>

@@ -122,7 +122,7 @@ for u in quilr-hub.quilr.ai secure.quilr.ai dlpone.quilr.ai; do
   curl -s -o /dev/null -w "%{http_code}  $u\n" -X POST -d '{}' -H 'content-type: application/json' "https://$u"
 done
 
-<span class="c"># 7 · Profile count (expect 2)</span>
+<span class="c"># 7 · Profile count (expect 1 — quilrai-endpoint.mobileconfig)</span>
 profiles list | grep -i quilr | wc -l</code></pre></div>
       </div>
 

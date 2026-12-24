@@ -81,7 +81,7 @@
       <div class="callout crit">
         <span class="ico">🔐</span>
         <div><span class="ct">Sequencing is not optional</span>
-        Deploy the CA trust chain and (on macOS) the <code>quilrai-endpoint.mobileconfig</code> profile (PPPC + Network Extension) <strong>before</strong> the package, so
+        Deploy the CA trust chain <strong>before</strong> the package (on macOS, <code>quilrai-endpoint.mobileconfig</code> carries the CAs together with the system extension, network filter and PPPC payloads), so
         the agent inherits a populated trust store and pre-approved permissions on first launch.</div>
       </div>
 
@@ -186,28 +186,24 @@
         <!-- ============ INTUNE MACOS ============ -->
         <div class="tab-panel" data-panel="intune-mac">
           <h3>Microsoft Intune — macOS (PKG + profiles)</h3>
-          <p>Strict order: CA certificates → custom configuration profile → PKG app.</p>
+          <p>Strict order: custom configuration profile (includes the CA certificates) → PKG app.</p>
 
           <div class="part">
-            <div class="part-head"><span class="part-badge">1</span><h3>CA certificates</h3></div>
-            <p>Create two <strong>Trusted Certificate</strong> profiles, each scoped to <code>MAC-Quilr-Pilot</code>:</p>
-            <ul><li>Root CA → <code>quilr-root-ca.crt</code></li><li>Intermediate CA → <code>quilr-ea-intermediate-ca.crt</code></li></ul>
-          </div>
-
-          <div class="part">
-            <div class="part-head"><span class="part-badge">2</span><h3>Custom configuration profile (Device channel)</h3></div>
+            <div class="part-head"><span class="part-badge">1</span><h3>Custom configuration profile (Device channel)</h3></div>
+            <p>Create a <strong>Custom</strong> configuration profile, upload the file below, and scope it to <code>MAC-Quilr-Pilot</code>:</p>
             <div class="table-wrap"><table>
               <thead><tr><th>File</th><th>Profile name</th><th>Purpose</th></tr></thead>
               <tbody>
-                <tr><td><code>quilrai-endpoint.mobileconfig</code></td><td>Quilr Endpoint Agent</td><td>Single profile combining the Full Disk Access (PPPC) payload — grants file-system &amp; app-management access — and the Network Extension payload — activates the system extension &amp; content filter</td></tr>
+                <tr><td><code>quilrai-endpoint.mobileconfig</code></td><td>Quilr Endpoint Agent</td><td>Single profile carrying the system extension policy, the network filter, Full Disk Access (PPPC), and the Quilr Root + EA Intermediate CA certificates</td></tr>
               </tbody>
             </table></div>
             <p>Its PPPC payload pre-approves <code>SystemPolicyAllFiles</code> and <code>SystemPolicyAppData</code> with no user prompt. If you build the payloads in the Intune UI instead of uploading the file, use the network filter identifier and designated requirement from <a href="#mac-profile-values">macOS profile values</a>.</p>
             <div class="callout warn"><span class="ico">⚠️</span><div><span class="ct">Pick Device channel from the start</span> The deployment channel cannot be changed after the profile is created.</div></div>
+            <div class="callout note"><span class="ico">ℹ️</span><div><span class="ct">No separate CA certificate profiles</span> <code>quilrai-endpoint.mobileconfig</code> already installs the Quilr Root CA (trusted root) and the Quilr EA Intermediate CA. Deploy <code>quilr-root-ca.crt</code> / <code>quilr-ea-intermediate-ca.crt</code> on their own only if you build the payloads yourself instead of uploading the file.</div></div>
           </div>
 
           <div class="part">
-            <div class="part-head"><span class="part-badge">3</span><h3>PKG app with pre-install script</h3></div>
+            <div class="part-head"><span class="part-badge">2</span><h3>PKG app with pre-install script</h3></div>
             <p><strong>Apps → Add → macOS app (PKG)</strong>, upload <code>quilr-endpoint-agent-installer.pkg</code>. In the <em>Pre-install script</em> section, inject the tenant config:</p>
             <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>bash · pre-install</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>#!/bin/bash
@@ -217,41 +213,31 @@ exit 0</code></pre></div>
             <p>Assign to the same device group; confirm under <strong>Apps → Device install status</strong>.</p>
           </div>
 
-          <div class="callout note"><span class="ico">ℹ️</span><div><span class="ct">Deployment order summary</span> 1) Root CA → 2) Intermediate CA → 3) <code>quilrai-endpoint.mobileconfig</code> (Device channel) → 4) PKG app with pre-install script. Intune&rsquo;s macOS PKG app has no uninstall intent — roll back by deploying a shell-script uninstaller, then unassigning the app, profile, and certs.</div></div>
+          <div class="callout note"><span class="ico">ℹ️</span><div><span class="ct">Deployment order summary</span> 1) <code>quilrai-endpoint.mobileconfig</code> (Device channel; includes both CAs) → 2) PKG app with pre-install script. Intune&rsquo;s macOS PKG app has no uninstall intent — roll back by deploying a shell-script uninstaller, then unassigning the app and the profile.</div></div>
         </div>
 
         <!-- ============ JAMF ============ -->
         <div class="tab-panel" data-panel="jamf">
           <h3>Jamf Pro — macOS</h3>
-          <p>Three-part sequence: certificates → profile → package + policy.</p>
+          <p>Two-part sequence: configuration profile (includes the CA certificates) → package + policy.</p>
 
           <div class="part">
-            <div class="part-head"><span class="part-badge">1</span><h3>CA certificates (deploy first)</h3></div>
-            <ol>
-              <li><strong>Computers → Configuration Profiles → New</strong></li>
-              <li>Name &ldquo;Quilr CA — Trust Chain,&rdquo; category Certificates, level <em>Computer Level</em></li>
-              <li>Add two Certificate payloads — upload root and intermediate</li>
-              <li>Disable &ldquo;Allow export from keychain&rdquo; for the root</li>
-              <li>Scope to your target group and save</li>
-            </ol>
-            <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>verify</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
-<pre><code>security find-certificate -a /Library/Keychains/System.keychain | grep -i quilr</code></pre></div>
-          </div>
-
-          <div class="part">
-            <div class="part-head"><span class="part-badge">2</span><h3>Configuration profile (deploy second)</h3></div>
-            <p>Upload <code>quilrai-endpoint.mobileconfig</code> as a single profile named &ldquo;Quilr Endpoint Agent&rdquo; (Upload, Install Automatically, Computer Level), scoped to the same group. It carries both payloads:</p>
+            <div class="part-head"><span class="part-badge">1</span><h3>Configuration profile (deploy first)</h3></div>
+            <p><strong>Computers → Configuration Profiles → Upload</strong> <code>quilrai-endpoint.mobileconfig</code> as a single profile named &ldquo;Quilr Endpoint Agent&rdquo; (Install Automatically, Computer Level), scoped to your target group. It carries:</p>
             <ul>
+              <li><strong>CA certificates</strong> — Quilr Root CA (trusted root) and Quilr EA Intermediate CA</li>
               <li><strong>PPPC</strong> — grants <code>SystemPolicyAllFiles</code> + <code>SystemPolicyAppData</code> to <code>ai.quilr.endpoint.agent</code> (<code>/Applications/QuilrAIProxy.app</code>)</li>
               <li><strong>Network Extension</strong> — activates the system extension &amp; content filter</li>
             </ul>
             <p>Building a Content Filter payload in Jamf instead? Use the network filter identifier and designated requirement from <a href="#mac-profile-values">macOS profile values</a>.</p>
             <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>verify</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
-<pre><code>profiles list | grep -i quilr   <span class="c"># expect 2 entries total</span></code></pre></div>
+<pre><code>profiles list | grep -i quilr   <span class="c"># expect 1 entry</span>
+security find-certificate -a /Library/Keychains/System.keychain | grep -i quilr   <span class="c"># root + intermediate</span></code></pre></div>
+            <div class="callout note"><span class="ico">ℹ️</span><div><span class="ct">No separate CA certificate profile</span> <code>quilrai-endpoint.mobileconfig</code> already installs the Quilr Root CA (trusted root) and the Quilr EA Intermediate CA. Deploy <code>quilr-root-ca.crt</code> / <code>quilr-ea-intermediate-ca.crt</code> on their own only if you build the payloads yourself instead of uploading the file.</div></div>
           </div>
 
           <div class="part">
-            <div class="part-head"><span class="part-badge">3</span><h3>Package + install policy (deploy third)</h3></div>
+            <div class="part-head"><span class="part-badge">2</span><h3>Package + install policy (deploy second)</h3></div>
             <h4>Pre-install script</h4>
             <p><strong>Settings → Computer Management → Scripts → New</strong>, name &ldquo;Quilr — Write tenant config (pre-install)&rdquo;:</p>
             <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>bash</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
@@ -268,26 +254,22 @@ exit 0</code></pre></div>
               <li>Scope to the same group; save</li>
             </ol>
           </div>
-          <div class="callout note"><span class="ico">↩️</span><div><span class="ct">Rollback</span> Unscope in reverse: policy → <code>quilrai-endpoint.mobileconfig</code> profile → certificate profile. Run <code>tccutil reset SystemPolicyAllFiles</code> and remove <code>/Applications/QuilrAIProxy.app</code> via a cleanup policy if desired.</div></div>
+          <div class="callout note"><span class="ico">↩️</span><div><span class="ct">Rollback</span> Unscope in reverse: policy → <code>quilrai-endpoint.mobileconfig</code> profile (this also removes the CAs). Run <code>tccutil reset SystemPolicyAllFiles</code> and remove <code>/Applications/QuilrAIProxy.app</code> via a cleanup policy if desired.</div></div>
         </div>
 
         <!-- ============ KANDJI ============ -->
         <div class="tab-panel" data-panel="kandji">
           <h3>Kandji — macOS</h3>
-          <p>Four library items, assigned to a Blueprint (e.g. &ldquo;macOS — Quilr Pilot&rdquo;), in strict order.</p>
+          <p>Two library items, assigned to a Blueprint (e.g. &ldquo;macOS — Quilr Pilot&rdquo;), in strict order.</p>
 
           <div class="part">
-            <div class="part-head"><span class="part-badge">1</span><h3>Certificates (deploy first)</h3></div>
-            <p><strong>Library → Add Library Item → Certificate</strong> ×2: &ldquo;Quilr Root CA&rdquo; (<code>quilr-root-ca.crt</code>) and &ldquo;Quilr Intermediate CA&rdquo; (<code>quilr-ea-intermediate-ca.crt</code>). Disable &ldquo;Allow export from keychain.&rdquo; Confirm both show <em>Status: Installed</em> before proceeding.</p>
+            <div class="part-head"><span class="part-badge">1</span><h3>Custom profile (deploy first)</h3></div>
+            <p><strong>Library → Add Library Item → Custom Profile</strong>, name &ldquo;Quilr Endpoint Agent,&rdquo; upload <code>quilrai-endpoint.mobileconfig</code>. This single profile carries the CA certificates, system extension policy, network filter and PPPC payloads; the PPPC payload grants <code>SystemPolicyAllFiles</code> and <code>SystemPolicyAppData</code>; filter identifier and designated requirement are listed under <a href="#mac-profile-values">macOS profile values</a>. Wait until it shows &ldquo;Installed.&rdquo;</p>
+            <div class="callout note"><span class="ico">ℹ️</span><div><span class="ct">No separate CA certificate library items</span> <code>quilrai-endpoint.mobileconfig</code> already installs the Quilr Root CA (trusted root) and the Quilr EA Intermediate CA. Deploy <code>quilr-root-ca.crt</code> / <code>quilr-ea-intermediate-ca.crt</code> on their own only if you build the payloads yourself instead of uploading the file.</div></div>
           </div>
 
           <div class="part">
-            <div class="part-head"><span class="part-badge">2</span><h3>Custom profile (deploy second)</h3></div>
-            <p><strong>Library → Add Library Item → Custom Profile</strong>, name &ldquo;Quilr Endpoint Agent,&rdquo; upload <code>quilrai-endpoint.mobileconfig</code>. This single profile carries both the PPPC and Network Extension payloads; the PPPC payload grants <code>SystemPolicyAllFiles</code> and <code>SystemPolicyAppData</code>; filter identifier and designated requirement are listed under <a href="#mac-profile-values">macOS profile values</a>. Wait until it shows &ldquo;Installed.&rdquo;</p>
-          </div>
-
-          <div class="part">
-            <div class="part-head"><span class="part-badge">3</span><h3>Custom App with Audit &amp; Enforce (deploy last)</h3></div>
+            <div class="part-head"><span class="part-badge">2</span><h3>Custom App with Audit &amp; Enforce (deploy last)</h3></div>
             <p><strong>Library → Add Library Item → Custom App</strong>, name &ldquo;Quilr Endpoint Agent,&rdquo; upload the PKG. Paste the pre-install script:</p>
             <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>bash · pre-install</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>#!/bin/bash
@@ -299,22 +281,22 @@ exit 0</code></pre></div>
             <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>bash · audit</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>#!/bin/bash
 APP="/Applications/QuilrAIProxy.app"
-PLIST="/Library/LaunchDaemons/ai.quilr.sentinel.plist"
+PLIST="/Library/LaunchDaemons/com.quilrai.agent.plist"
 EXPECTED_VERSION="2026.05.08"
 
 [ -d "$APP" ]   || { echo "missing: $APP"; exit 1; }
 [ -f "$PLIST" ] || { echo "missing: $PLIST"; exit 1; }
 INSTALLED=$(defaults read "$APP/Contents/Info.plist" CFBundleShortVersionString 2&gt;/dev/null)
 [ "$INSTALLED" = "$EXPECTED_VERSION" ] || { echo "version drift"; exit 1; }
-launchctl print system/ai.quilr.sentinel &gt;/dev/null 2&gt;&amp;1 || { echo "daemon not loaded"; exit 1; }
+launchctl print system/com.quilrai.agent &gt;/dev/null 2&gt;&amp;1 || { echo "daemon not loaded"; exit 1; }
 exit 0</code></pre></div>
             <h4>Post-install script (optional)</h4>
             <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>bash · post-install</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>#!/bin/bash
 sleep 2
-launchctl print system/ai.quilr.sentinel &gt;/dev/null 2&gt;&amp;1 || {
+launchctl print system/com.quilrai.agent &gt;/dev/null 2&gt;&amp;1 || {
   echo "post-install: daemon not loaded — kickstarting"
-  sudo launchctl kickstart -k system/ai.quilr.sentinel
+  sudo launchctl kickstart -k system/com.quilrai.agent
 }
 exit 0</code></pre></div>
             <p>Assign the Custom App to your Blueprint; monitor per-device progress under <strong>Library Item → Status</strong>.</p>
