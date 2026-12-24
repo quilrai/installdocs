@@ -85,6 +85,50 @@
         the agent inherits a populated trust store and pre-approved permissions on first launch.</div>
       </div>
 
+      <h2 id="mac-profile-values">macOS profile values (<code>quilrai-endpoint.mobileconfig</code>)</h2>
+      <p>The bundle&rsquo;s <code>quilrai-endpoint.mobileconfig</code> already carries every value below, so uploading it as a custom profile needs no edits. Use these values when your MDM makes you build the content filter / system extension / PPPC payloads in its own UI, or to check an existing profile. They match the Quilr Inc signer (Team ID <code>H63DCJ68WV</code>, agent 1.3.219 and later).</p>
+
+      <h4>Network filter (<code>com.apple.webcontent-filter</code>)</h4>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Setting</th><th>Profile key</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Filter type</td><td><code>FilterType</code></td><td><code>Plugin</code></td></tr>
+          <tr><td>Filter name</td><td><code>UserDefinedName</code></td><td><code>Quilr — Network Monitor</code></td></tr>
+          <tr><td>App bundle identifier</td><td><code>PluginBundleID</code></td><td><code>ai.quilr.endpoint.agent</code></td></tr>
+          <tr><td><strong>Network filter identifier</strong> (filter data provider bundle ID)</td><td><code>FilterDataProviderBundleIdentifier</code></td><td><code>ai.quilr.endpoint.agent.extension</code></td></tr>
+          <tr><td><strong>Network filter designated requirement</strong></td><td><code>FilterDataProviderDesignatedRequirement</code></td><td>See the block below</td></tr>
+          <tr><td>Filter sockets</td><td><code>FilterSockets</code></td><td><code>true</code></td></tr>
+          <tr><td>Filter packets</td><td><code>FilterPackets</code></td><td><code>true</code></td></tr>
+        </tbody>
+      </table></div>
+      <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>network filter · designated requirement</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
+<pre><code>identifier "ai.quilr.endpoint.agent.extension" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = H63DCJ68WV</code></pre></div>
+
+      <h4>System extension policy (<code>com.apple.system-extension-policy</code>)</h4>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Team identifier</td><td><code>H63DCJ68WV</code></td></tr>
+          <tr><td>Allowed system extension (bundle ID)</td><td><code>ai.quilr.endpoint.agent.extension</code></td></tr>
+          <tr><td>Non-removable from UI</td><td><code>ai.quilr.endpoint.agent.extension</code> (Team <code>H63DCJ68WV</code>)</td></tr>
+        </tbody>
+      </table></div>
+
+      <h4>Privacy preferences / PPPC (<code>com.apple.TCC.configuration-profile-policy</code>)</h4>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Identifier</td><td><code>ai.quilr.endpoint.agent</code> (<code>/Applications/QuilrAIProxy.app</code>)</td></tr>
+          <tr><td>Identifier type</td><td><code>bundleID</code></td></tr>
+          <tr><td>Services</td><td><code>SystemPolicyAllFiles</code> (Full Disk Access) and <code>SystemPolicyAppData</code> — both <strong>Allow</strong></td></tr>
+          <tr><td>Code requirement</td><td>See the block below</td></tr>
+        </tbody>
+      </table></div>
+      <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>PPPC · code requirement</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
+<pre><code>identifier "ai.quilr.endpoint.agent" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = H63DCJ68WV</code></pre></div>
+
+      <div class="callout warn"><span class="ico">⚠️</span><div><span class="ct">Paste the requirement strings exactly</span> macOS silently ignores a filter or PPPC entry whose requirement does not match the signed binary. Old profiles built for Team ID <code>W8FHSH4RM5</code> (<code>ai.quilr.agent.sentinel*</code>) do not cover the current build. To confirm against an installed Mac: <code>codesign -dr - /Applications/QuilrAIProxy.app</code>.</div></div>
+
       <div class="tabs">
         <div class="tab-btns">
           <button class="tab-btn active" data-tab="intune-win"> Intune · Windows</button>
@@ -158,7 +202,7 @@
                 <tr><td><code>quilrai-endpoint.mobileconfig</code></td><td>Quilr Endpoint Agent</td><td>Single profile combining the Full Disk Access (PPPC) payload — grants file-system &amp; app-management access — and the Network Extension payload — activates the system extension &amp; content filter</td></tr>
               </tbody>
             </table></div>
-            <p>Its PPPC payload pre-approves <code>kTCCServiceSystemPolicyAllFiles</code> and <code>kTCCServiceAppManagement</code> with no user prompt.</p>
+            <p>Its PPPC payload pre-approves <code>SystemPolicyAllFiles</code> and <code>SystemPolicyAppData</code> with no user prompt. If you build the payloads in the Intune UI instead of uploading the file, use the network filter identifier and designated requirement from <a href="#mac-profile-values">macOS profile values</a>.</p>
             <div class="callout warn"><span class="ico">⚠️</span><div><span class="ct">Pick Device channel from the start</span> The deployment channel cannot be changed after the profile is created.</div></div>
           </div>
 
@@ -198,9 +242,10 @@ exit 0</code></pre></div>
             <div class="part-head"><span class="part-badge">2</span><h3>Configuration profile (deploy second)</h3></div>
             <p>Upload <code>quilrai-endpoint.mobileconfig</code> as a single profile named &ldquo;Quilr Endpoint Agent&rdquo; (Upload, Install Automatically, Computer Level), scoped to the same group. It carries both payloads:</p>
             <ul>
-              <li><strong>PPPC</strong> — grants <code>SystemPolicyAllFiles</code> + <code>SystemPolicyAppBundles</code> to <code>/Applications/QuilrAIProxy.app</code></li>
+              <li><strong>PPPC</strong> — grants <code>SystemPolicyAllFiles</code> + <code>SystemPolicyAppData</code> to <code>ai.quilr.endpoint.agent</code> (<code>/Applications/QuilrAIProxy.app</code>)</li>
               <li><strong>Network Extension</strong> — activates the system extension &amp; content filter</li>
             </ul>
+            <p>Building a Content Filter payload in Jamf instead? Use the network filter identifier and designated requirement from <a href="#mac-profile-values">macOS profile values</a>.</p>
             <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>verify</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>profiles list | grep -i quilr   <span class="c"># expect 2 entries total</span></code></pre></div>
           </div>
@@ -238,7 +283,7 @@ exit 0</code></pre></div>
 
           <div class="part">
             <div class="part-head"><span class="part-badge">2</span><h3>Custom profile (deploy second)</h3></div>
-            <p><strong>Library → Add Library Item → Custom Profile</strong>, name &ldquo;Quilr Endpoint Agent,&rdquo; upload <code>quilrai-endpoint.mobileconfig</code>. This single profile carries both the PPPC and Network Extension payloads; the PPPC payload grants <code>kTCCServiceSystemPolicyAllFiles</code> and <code>kTCCServiceAppManagement</code> (macOS 14+). Wait until it shows &ldquo;Installed.&rdquo;</p>
+            <p><strong>Library → Add Library Item → Custom Profile</strong>, name &ldquo;Quilr Endpoint Agent,&rdquo; upload <code>quilrai-endpoint.mobileconfig</code>. This single profile carries both the PPPC and Network Extension payloads; the PPPC payload grants <code>SystemPolicyAllFiles</code> and <code>SystemPolicyAppData</code>; filter identifier and designated requirement are listed under <a href="#mac-profile-values">macOS profile values</a>. Wait until it shows &ldquo;Installed.&rdquo;</p>
           </div>
 
           <div class="part">
