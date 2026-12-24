@@ -559,7 +559,7 @@ body { overflow: hidden; }                 /* the page itself never scrolls */
 .tab-btn[hidden] { display: none !important; }
 
 /* platform/environment-tagged free-form content */
-[data-os][hidden], [data-env][hidden] { display: none !important; }
+[data-os][hidden], [data-env][hidden], [data-env-online][hidden] { display: none !important; }
 
 /* small caption above a command */
 .muted-note { font-size: 12.5px; color: var(--ink-faint); font-weight: 600; margin: 0 0 8px; }

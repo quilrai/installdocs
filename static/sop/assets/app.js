@@ -16,6 +16,9 @@
   };
   // Legacy keys persisted in localStorage from the previous 4-env build.
   var ENV_ALIASES = { us: "uspoc", usa: "usprod", japan: "jppoc", india: "indprod" };
+  // ENV_NAME values understood by the bundle's macOS pre-install script
+  // (intune-preinstall.sh.template). Envs missing here fall back to "" = online discovery.
+  var PREINSTALL_ENV = { quartz: "quartz", secure: "secure", uspoc: "uspoc", usprod: "usprod", indprod: "india-prod" };
 
   /* ---------- Which OS each tab panel belongs to ---------- */
   var WIN_PANELS = ["win", "fwin", "cwin", "wman", "intune-win", "me", "sccm"];
@@ -113,13 +116,14 @@
   /* ---------- Environment filter: rewrite tenant hosts in code blocks ---------- */
   function snapshotCode() {
     document.querySelectorAll(".code pre").forEach(function (pre) {
+      if (pre.closest("[data-env-static]")) return;
       if (pre.dataset.orig === undefined) pre.dataset.orig = pre.innerHTML;
     });
     // Inline <code> elements outside <pre> blocks (table cells, list items,
     // paragraph spans). Their text may include env-sensitive hosts and we
     // want applyEnv() to rewrite them too.
     document.querySelectorAll("code").forEach(function (el) {
-      if (el.closest("pre")) return;
+      if (el.closest("pre") || el.closest("[data-env-static]")) return;
       if (el.dataset.orig === undefined) el.dataset.orig = el.innerHTML;
     });
   }
@@ -154,6 +158,11 @@
     document.querySelectorAll("table tr").forEach(function (tr) {
       tr.classList.toggle("env-active", tr.textContent.indexOf(env.base) !== -1);
     });
+    // macOS pre-install script: ENV_NAME follows the selected environment
+    var preEnv = PREINSTALL_ENV[resolvedKey] || "";
+    document.querySelectorAll("[data-env-name]").forEach(function (el) { el.textContent = preEnv; });
+    document.querySelectorAll("[data-env-online]").forEach(function (el) { el.hidden = preEnv !== ""; });
+    document.querySelectorAll("[data-env-label]").forEach(function (el) { el.textContent = env.label; });
     // environment-specific content (table rows, notes) tagged with data-env
     document.querySelectorAll("[data-env]").forEach(function (el) {
       var t = el.getAttribute("data-env");

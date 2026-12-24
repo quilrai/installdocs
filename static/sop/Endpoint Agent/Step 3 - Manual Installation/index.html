@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="../../assets/styles.css" />
+<link rel="stylesheet" href="../../assets/styles.css?v=20261224" />
 
   <!-- sop-favicon v1 -->
   <link rel="icon" type="image/png" href="/sop/assets/quilr-icon.png" />
@@ -194,8 +194,8 @@ sudo security add-trusted-cert -d -r trustAsRoot \
             </div>
             <details class="fallback">
               <summary>Pre-seed the Tenant ID instead (skip the prompt)</summary>
-              <p>Use the bundle&rsquo;s pre-install script (<code>intune-preinstall.sh.template</code>). Save it as <code>stage-tenant.sh</code>, set <code>TENANT_ID</code> and <code>ENV_NAME</code> at the top (environment values are listed in <a href="../Step%205%20-%20Installing%20using%20MDM/index.html#mac-preinstall">Step 5 · macOS pre-install script</a>; leave <code>ENV_NAME=""</code> for online discovery), then run it before installing:</p>
-              <div class="code">
+              <p>Use the bundle&rsquo;s pre-install script (<code>intune-preinstall.sh.template</code>). Save it as <code>stage-tenant.sh</code>, set <code>TENANT_ID</code> at the top (<code>ENV_NAME</code> follows the <strong>Environment</strong> selector at the top of the page; see <a href="../Step%205%20-%20Installing%20using%20MDM/index.html#mac-preinstall">Step 5 · macOS pre-install script</a> for the values), then run it before installing:</p>
+              <div class="code" data-env-static>
                 <div class="code-head"><span class="label"><span class="dot"></span>bash · stage-tenant.sh</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>#!/bin/bash
 <span class="c"># stage-tenant.sh — pre-stage the QuilrAI tenant so the pkg installs silently.</span>
@@ -204,7 +204,7 @@ set -u
 
 <span class="c"># ── EDIT THESE ───────────────────────────────────────────────────────────────</span>
 TENANT_ID="<span class="v">&lt;tenant_id&gt;</span>"   <span class="c"># your tenant UUID</span>
-ENV_NAME="<span class="v">usprod</span>"                                   <span class="c"># usprod|preprod|secure|…  ("" = online/discovery)</span>
+ENV_NAME="<span class="v" data-env-name>usprod</span>"                                   <span class="c"># usprod|preprod|secure|…  ("" = online/discovery)</span>
 <span class="c"># ─────────────────────────────────────────────────────────────────────────────</span>
 
 SUP="/Library/Application Support/QuilrAI"
@@ -248,6 +248,7 @@ chmod 600 "$HANDOFF" 2&gt;/dev/null || true
 
 exit 0</code></pre>
               </div>
+            <div class="callout note" data-env-online hidden><span class="ico">ℹ️</span><div><span class="ct">Online discovery for <span data-env-label></span></span> The bundle&rsquo;s pre-install script has no offline URLs for this environment, so <code>ENV_NAME</code> is left empty and the agent uses online discovery (<code>discover_skip: false</code>).</div></div>
               <div class="code">
                 <div class="code-head"><span class="label"><span class="dot"></span>bash · sudo</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>sudo bash stage-tenant.sh   <span class="c"># writes tenant_id + /tmp/quilr-endpoint-agent.json; the installer then skips the prompt</span></code></pre>
@@ -448,6 +449,6 @@ netsh wfp show state | findstr /i quilr</code></pre>
     </div>
   </main>
 </div>
-<script src="../../assets/app.js"></script>
+<script src="../../assets/app.js?v=20261224"></script>
 </body>
 </html>
