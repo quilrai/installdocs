@@ -194,11 +194,63 @@ sudo security add-trusted-cert -d -r trustAsRoot \
             </div>
             <details class="fallback">
               <summary>Pre-seed the Tenant ID instead (skip the prompt)</summary>
+              <p>Use the bundle&rsquo;s pre-install script (<code>intune-preinstall.sh.template</code>). Save it as <code>stage-tenant.sh</code>, set <code>TENANT_ID</code> and <code>ENV_NAME</code> at the top (environment values are listed in <a href="../Step%205%20-%20Installing%20using%20MDM/index.html#mac-preinstall">Step 5 · macOS pre-install script</a>; leave <code>ENV_NAME=""</code> for online discovery), then run it before installing:</p>
               <div class="code">
-                <div class="code-head"><span class="label"><span class="dot"></span>bash</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
-<pre><code><span class="c"># Create before installing; the installer reads it and skips the on-screen prompt</span>
-printf '{"tenant_id":"%s","discover_skip":false}\n' "<span class="v">&lt;TENANT-ID&gt;</span>" \
-  &gt; /tmp/quilr-endpoint-agent.json</code></pre>
+                <div class="code-head"><span class="label"><span class="dot"></span>bash · stage-tenant.sh</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
+<pre><code>#!/bin/bash
+<span class="c"># stage-tenant.sh — pre-stage the QuilrAI tenant so the pkg installs silently.</span>
+<span class="c"># Safe to run repeatedly; never blocks an install (always exits 0).</span>
+set -u
+
+<span class="c"># ── EDIT THESE ───────────────────────────────────────────────────────────────</span>
+TENANT_ID="<span class="v">&lt;tenant_id&gt;</span>"   <span class="c"># your tenant UUID</span>
+ENV_NAME="<span class="v">usprod</span>"                                   <span class="c"># usprod|preprod|secure|…  ("" = online/discovery)</span>
+<span class="c"># ─────────────────────────────────────────────────────────────────────────────</span>
+
+SUP="/Library/Application Support/QuilrAI"
+HANDOFF="/tmp/quilr-endpoint-agent.json"
+
+log(){ echo "[stage-tenant] $*"; }
+
+<span class="c"># 1) Persistent tenant_id file — honored by ALL installer variants, every run.</span>
+mkdir -p "$SUP"
+printf '%s\n' "$TENANT_ID" &gt; "$SUP/tenant_id"
+chown root:wheel "$SUP/tenant_id" 2&gt;/dev/null || true
+chmod 644 "$SUP/tenant_id"
+log "wrote $SUP/tenant_id (fp=$(printf '%s' "$TENANT_ID" | shasum -a 256 | cut -c1-8))"
+
+<span class="c"># 2) env → backend/DLP URL map (offline install without contacting Discovery).</span>
+case "$ENV_NAME" in
+  quartz)     B="https://quartz.quilr.ai";      D="https://dlpone.quilr.ai" ;;
+  preprod)    B="https://preprod.quilr.ai";     D="https://dlppreprod.quilr.ai" ;;
+  usprod)     B="https://app.quilrai.com";      D="https://dlpone.quilrai.com" ;;
+  uspoc)      B="https://app.quilr.ai";         D="https://dlpone.quilr.ai" ;;
+  secure)     B="https://secure.quilr.ai";      D="https://dlpone.quilr.ai" ;;
+  india-prod) B="https://platform.quilrai.com"; D="https://dlp-platform.quilrai.com" ;;
+  *)          B=""; D="" ;;   <span class="c"># unknown/empty → online (discovery) mode</span>
+esac
+
+<span class="c"># 3) Hand-off JSON (source-compiled installer). Offline when env URLs are known.</span>
+if [[ -n "$B" &amp;&amp; -n "$D" ]]; then
+  cat &gt; "$HANDOFF" &lt;&lt;EOF
+{
+  "tenant_id": "$TENANT_ID",
+  "discover_skip": true,
+  "env": { "QUILR_BACKEND_BASE_URL": "$B", "QUILR_DLP_ENDPOINT": "$D" }
+}
+EOF
+  log "wrote $HANDOFF (offline: discover_skip=true, env=$ENV_NAME)"
+else
+  printf '{ "tenant_id": "%s", "discover_skip": false }\n' "$TENANT_ID" &gt; "$HANDOFF"
+  log "wrote $HANDOFF (online: discover_skip=false)"
+fi
+chmod 600 "$HANDOFF" 2&gt;/dev/null || true
+
+exit 0</code></pre>
+              </div>
+              <div class="code">
+                <div class="code-head"><span class="label"><span class="dot"></span>bash · sudo</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
+<pre><code>sudo bash stage-tenant.sh   <span class="c"># writes tenant_id + /tmp/quilr-endpoint-agent.json; the installer then skips the prompt</span></code></pre>
               </div>
             </details>
             <details class="fallback">
