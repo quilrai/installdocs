@@ -122,7 +122,7 @@ for u in quilr-hub.quilr.ai secure.quilr.ai dlpone.quilr.ai; do
   curl -s -o /dev/null -w "%{http_code}  $u\n" -X POST -d '{}' -H 'content-type: application/json' "https://$u"
 done
 
-<span class="c"># 7 · Profile count (expect 3)</span>
+<span class="c"># 7 · Profile count (expect 2)</span>
 profiles list | grep -i quilr | wc -l</code></pre></div>
       </div>
 
@@ -269,12 +269,12 @@ sudo tail -F "/Library/Application Support/QuilrAI/logs/agent.log.${TODAY}"</cod
           <tr>
             <td>Network Extension shows <code>[activated waiting for user]</code> after pkg install on an ADE-enrolled Mac, even though the SystemExtensions payload is present.</td>
             <td>Bundle ID in the SystemExtensions payload does not match the binary, or the Team ID was changed in a re-signed build.</td>
-            <td>Re-validate the <code>.mobileconfig</code> bundle ID against <code>codesign -dr -</code> on the <code>.systemextension</code>. Request a refreshed payload from Quilr support if the binary was re-signed.</td>
+            <td>Re-validate the <code>quilrai-endpoint.mobileconfig</code> bundle ID against <code>codesign -dr -</code> on the <code>.systemextension</code>. Request a refreshed payload from Quilr support if the binary was re-signed.</td>
           </tr>
           <tr>
             <td>FDA prompt is shown to the user on first launch.</td>
             <td>PPPC profile not installed, or its CodeRequirement does not match a re-signed binary.</td>
-            <td>Confirm the PPPC Custom Profile is <em>Installed</em>; check the TCC db for an <code>allowed=1, auth_reason=4</code> row; if the binary was re-signed, request a refreshed PPPC bundle.</td>
+            <td>Confirm the <code>quilrai-endpoint.mobileconfig</code> Custom Profile is <em>Installed</em>; check the TCC db for an <code>allowed=1, auth_reason=4</code> row; if the binary was re-signed, request a refreshed PPPC bundle.</td>
           </tr>
         </tbody>
       </table></div>

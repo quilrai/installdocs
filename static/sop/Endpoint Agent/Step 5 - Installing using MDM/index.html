@@ -81,7 +81,7 @@
       <div class="callout crit">
         <span class="ico">🔐</span>
         <div><span class="ct">Sequencing is not optional</span>
-        Deploy the CA trust chain and (on macOS) the PPPC + Network Extension profiles <strong>before</strong> the package, so
+        Deploy the CA trust chain and (on macOS) the <code>quilrai-endpoint.mobileconfig</code> profile (PPPC + Network Extension) <strong>before</strong> the package, so
         the agent inherits a populated trust store and pre-approved permissions on first launch.</div>
       </div>
 
@@ -142,7 +142,7 @@
         <!-- ============ INTUNE MACOS ============ -->
         <div class="tab-panel" data-panel="intune-mac">
           <h3>Microsoft Intune — macOS (PKG + profiles)</h3>
-          <p>Strict order: CA certificates → custom configuration profiles → PKG app.</p>
+          <p>Strict order: CA certificates → custom configuration profile → PKG app.</p>
 
           <div class="part">
             <div class="part-head"><span class="part-badge">1</span><h3>CA certificates</h3></div>
@@ -151,15 +151,14 @@
           </div>
 
           <div class="part">
-            <div class="part-head"><span class="part-badge">2</span><h3>Custom configuration profiles (Device channel)</h3></div>
+            <div class="part-head"><span class="part-badge">2</span><h3>Custom configuration profile (Device channel)</h3></div>
             <div class="table-wrap"><table>
               <thead><tr><th>File</th><th>Profile name</th><th>Purpose</th></tr></thead>
               <tbody>
-                <tr><td><code>quilr-endpoint-agent_FullDiskAccess.mobileconfig</code></td><td>Quilr Endpoint Agent — Full Disk Access (PPPC)</td><td>Grants file-system &amp; app-management access</td></tr>
-                <tr><td><code>quilr-endpoint-agent-nw-extension.mobileconfig</code></td><td>Quilr Endpoint Agent — Network Extension</td><td>Activates system extension &amp; content filter</td></tr>
+                <tr><td><code>quilrai-endpoint.mobileconfig</code></td><td>Quilr Endpoint Agent</td><td>Single profile combining the Full Disk Access (PPPC) payload — grants file-system &amp; app-management access — and the Network Extension payload — activates the system extension &amp; content filter</td></tr>
               </tbody>
             </table></div>
-            <p>The PPPC profile pre-approves <code>kTCCServiceSystemPolicyAllFiles</code> and <code>kTCCServiceAppManagement</code> with no user prompt.</p>
+            <p>Its PPPC payload pre-approves <code>kTCCServiceSystemPolicyAllFiles</code> and <code>kTCCServiceAppManagement</code> with no user prompt.</p>
             <div class="callout warn"><span class="ico">⚠️</span><div><span class="ct">Pick Device channel from the start</span> The deployment channel cannot be changed after the profile is created.</div></div>
           </div>
 
@@ -174,13 +173,13 @@ exit 0</code></pre></div>
             <p>Assign to the same device group; confirm under <strong>Apps → Device install status</strong>.</p>
           </div>
 
-          <div class="callout note"><span class="ico">ℹ️</span><div><span class="ct">Deployment order summary</span> 1) Root CA → 2) Intermediate CA → 3) both <code>.mobileconfig</code> (Device channel) → 4) PKG app with pre-install script. Intune&rsquo;s macOS PKG app has no uninstall intent — roll back by deploying a shell-script uninstaller, then unassigning the app, profiles, and certs.</div></div>
+          <div class="callout note"><span class="ico">ℹ️</span><div><span class="ct">Deployment order summary</span> 1) Root CA → 2) Intermediate CA → 3) <code>quilrai-endpoint.mobileconfig</code> (Device channel) → 4) PKG app with pre-install script. Intune&rsquo;s macOS PKG app has no uninstall intent — roll back by deploying a shell-script uninstaller, then unassigning the app, profile, and certs.</div></div>
         </div>
 
         <!-- ============ JAMF ============ -->
         <div class="tab-panel" data-panel="jamf">
           <h3>Jamf Pro — macOS</h3>
-          <p>Four-part sequence: certificates → profiles → package + policy.</p>
+          <p>Three-part sequence: certificates → profile → package + policy.</p>
 
           <div class="part">
             <div class="part-head"><span class="part-badge">1</span><h3>CA certificates (deploy first)</h3></div>
@@ -196,14 +195,14 @@ exit 0</code></pre></div>
           </div>
 
           <div class="part">
-            <div class="part-head"><span class="part-badge">2</span><h3>Configuration profiles (deploy second)</h3></div>
-            <p>Upload each <code>.mobileconfig</code> as a <strong>separate</strong> profile (Upload, Install Automatically, Computer Level), scoped to the same group:</p>
+            <div class="part-head"><span class="part-badge">2</span><h3>Configuration profile (deploy second)</h3></div>
+            <p>Upload <code>quilrai-endpoint.mobileconfig</code> as a single profile named &ldquo;Quilr Endpoint Agent&rdquo; (Upload, Install Automatically, Computer Level), scoped to the same group. It carries both payloads:</p>
             <ul>
-              <li><code>quilr-endpoint-agent_FullDiskAccess.mobileconfig</code> → &ldquo;Quilr Endpoint Agent — PPPC&rdquo; (grants <code>SystemPolicyAllFiles</code> + <code>SystemPolicyAppBundles</code> to <code>/Applications/QuilrAIProxy.app</code>)</li>
-              <li><code>quilr-endpoint-agent-nw-extension.mobileconfig</code> → &ldquo;Quilr Endpoint Agent — Network Extension&rdquo;</li>
+              <li><strong>PPPC</strong> — grants <code>SystemPolicyAllFiles</code> + <code>SystemPolicyAppBundles</code> to <code>/Applications/QuilrAIProxy.app</code></li>
+              <li><strong>Network Extension</strong> — activates the system extension &amp; content filter</li>
             </ul>
             <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>verify</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
-<pre><code>profiles list | grep -i quilr   <span class="c"># expect 3 entries total</span></code></pre></div>
+<pre><code>profiles list | grep -i quilr   <span class="c"># expect 2 entries total</span></code></pre></div>
           </div>
 
           <div class="part">
@@ -224,13 +223,13 @@ exit 0</code></pre></div>
               <li>Scope to the same group; save</li>
             </ol>
           </div>
-          <div class="callout note"><span class="ico">↩️</span><div><span class="ct">Rollback</span> Unscope in reverse: policy → profiles → certificate profile. Run <code>tccutil reset SystemPolicyAllFiles</code> and remove <code>/Applications/QuilrAIProxy.app</code> via a cleanup policy if desired.</div></div>
+          <div class="callout note"><span class="ico">↩️</span><div><span class="ct">Rollback</span> Unscope in reverse: policy → <code>quilrai-endpoint.mobileconfig</code> profile → certificate profile. Run <code>tccutil reset SystemPolicyAllFiles</code> and remove <code>/Applications/QuilrAIProxy.app</code> via a cleanup policy if desired.</div></div>
         </div>
 
         <!-- ============ KANDJI ============ -->
         <div class="tab-panel" data-panel="kandji">
           <h3>Kandji — macOS</h3>
-          <p>Five library items, assigned to a Blueprint (e.g. &ldquo;macOS — Quilr Pilot&rdquo;), in strict order.</p>
+          <p>Four library items, assigned to a Blueprint (e.g. &ldquo;macOS — Quilr Pilot&rdquo;), in strict order.</p>
 
           <div class="part">
             <div class="part-head"><span class="part-badge">1</span><h3>Certificates (deploy first)</h3></div>
@@ -238,8 +237,8 @@ exit 0</code></pre></div>
           </div>
 
           <div class="part">
-            <div class="part-head"><span class="part-badge">2</span><h3>Custom profiles (deploy second)</h3></div>
-            <p><strong>Library → Add Library Item → Custom Profile</strong> ×2 using the PPPC and Network Extension <code>.mobileconfig</code> files. The PPPC profile grants <code>kTCCServiceSystemPolicyAllFiles</code> and <code>kTCCServiceAppManagement</code> (macOS 14+). Wait until both show &ldquo;Installed.&rdquo;</p>
+            <div class="part-head"><span class="part-badge">2</span><h3>Custom profile (deploy second)</h3></div>
+            <p><strong>Library → Add Library Item → Custom Profile</strong>, name &ldquo;Quilr Endpoint Agent,&rdquo; upload <code>quilrai-endpoint.mobileconfig</code>. This single profile carries both the PPPC and Network Extension payloads; the PPPC payload grants <code>kTCCServiceSystemPolicyAllFiles</code> and <code>kTCCServiceAppManagement</code> (macOS 14+). Wait until it shows &ldquo;Installed.&rdquo;</p>
           </div>
 
           <div class="part">
