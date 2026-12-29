@@ -123,7 +123,7 @@ unzip quilr-endpoint-agent-install-bundle.zip -d ~/Downloads/quilr/</code></pre>
             <ul>
               <li><code>certs/quilr-root-ca.crt</code> — root CA</li>
               <li><code>certs/quilr-ea-intermediate-ca.crt</code> — intermediate CA</li>
-              <li><code>quilr-endpoint-agent-installer.pkg</code></li>
+              <li><code>quilrai-endpoint-&lt;version&gt;.pkg</code></li>
               <li><code>quilrai-endpoint.mobileconfig</code> — <em>MDM only; skip for manual install</em></li>
             </ul>
           </div>
@@ -163,7 +163,7 @@ sudo security add-trusted-cert -d -r trustAsRoot \
             <div class="part-head"><span class="part-badge">3</span><h3>Install the agent package</h3></div>
             <h4>Install — double-click the package</h4>
             <ol>
-              <li>In Finder, <strong>double-click <code>quilr-endpoint-agent-installer.pkg</code></strong>.</li>
+              <li>In Finder, <strong>double-click <code>quilrai-endpoint-&lt;version&gt;.pkg</code></strong>.</li>
               <li>Follow the macOS Installer wizard: <strong>Continue → Install</strong>, authenticating as an administrator.</li>
               <li>If no tenant config is found, the installer <strong>prompts for your Tenant ID</strong> — enter the value from Quilr support and continue.</li>
               <li>Wait for <strong>&ldquo;The installation was successful.&rdquo;</strong></li>
@@ -258,7 +258,7 @@ exit 0</code></pre>
               <summary>Prefer the command line? Show CLI equivalent</summary>
               <div class="code">
                 <div class="code-head"><span class="label"><span class="dot"></span>bash · sudo</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
-<pre><code>sudo installer -pkg quilr-endpoint-agent-installer.pkg -target /</code></pre>
+<pre><code>sudo installer -pkg quilrai-endpoint-<span class="v">&lt;version&gt;</span>.pkg -target /</code></pre>
               </div>
             </details>
             <h4>Verify installation</h4>
@@ -352,7 +352,7 @@ sudo launchctl bootstrap system /Library/LaunchDaemons/com.quilrai.agent.plist</
               <li>In a browser, download <code>quilr-endpoint-agent-win-install-bundle.zip</code> from the Windows bundle URL (see Step&nbsp;1).</li>
               <li>In File Explorer, right-click the ZIP → <strong>Extract All…</strong> → extract to e.g. <code>C:\Staging\Quilr</code>.</li>
             </ol>
-            <p>Bundle contents: <code>certs\quilr-root-ca.crt</code>, <code>certs\quilr-ea-intermediate-ca.crt</code>, and <code>quilr-endpoint-agent.msi</code>.</p>
+            <p>Bundle contents: <code>quilrai-endpoint-agent.msi</code> and its checksum <code>quilrai-endpoint-agent.msi.sha256</code>. The MSI installs both Quilr CAs.</p>
             <details class="fallback">
               <summary>Prefer the command line? Show CLI equivalent</summary>
               <div class="code">
@@ -367,7 +367,7 @@ Expand-Archive $env:TEMP\quilr-win.zip -DestinationPath C:\Staging\Quilr -Force<
           <div class="part">
             <div class="part-head"><span class="part-badge">2</span><h3>Install — double-click the MSI &amp; enter your Tenant ID</h3></div>
             <ol>
-              <li>In File Explorer, <strong>double-click <code>quilr-endpoint-agent.msi</code></strong> and approve the UAC prompt (local admin required).</li>
+              <li>In File Explorer, <strong>double-click <code>quilrai-endpoint-agent.msi</code></strong> and approve the UAC prompt (local admin required).</li>
               <li>On the <strong>Quilr Tenant Configuration</strong> screen, type your <strong>Tenant ID</strong> into the <em>Tenant ID (required)</em> field, then click <strong>Next</strong>.</li>
               <li>Complete the wizard — <strong>Install → Finish</strong>. The service, WinDivert driver, and both Quilr CAs are installed automatically.</li>
             </ol>
@@ -408,7 +408,7 @@ Expand-Archive $env:TEMP\quilr-win.zip -DestinationPath C:\Staging\Quilr -Force<
               <summary>Prefer the command line / silent install? Show CLI equivalent</summary>
               <div class="code">
                 <div class="code-head"><span class="label"><span class="dot"></span>PowerShell (admin)</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
-<pre><code>msiexec /i "C:\Staging\Quilr\quilr-endpoint-agent.msi" /qn /norestart TENANTID=<span class="v">&lt;TENANT-ID&gt;</span></code></pre>
+<pre><code>msiexec /i "C:\Staging\Quilr\quilrai-endpoint-agent.msi" /qn /norestart TENANTID=<span class="v">&lt;TENANT-ID&gt;</span></code></pre>
               </div>
             </details>
           </div>
