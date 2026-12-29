@@ -86,7 +86,7 @@
       </div>
 
       <h2 id="mac-profile-values">macOS profile values (<code>quilrai-endpoint.mobileconfig</code>)</h2>
-      <p>The bundle&rsquo;s <code>quilrai-endpoint.mobileconfig</code> already carries every value below, so uploading it as a custom profile needs no edits. Use these values when your MDM makes you build the content filter / system extension / PPPC payloads in its own UI, or to check an existing profile. They match the Quilr Inc signer (Team ID <code>H63DCJ68WV</code>, agent 1.3.219 and later).</p>
+      <p>The bundle&rsquo;s <code>quilrai-endpoint.mobileconfig</code> carries every value below except the two <strong>Network Filter</strong> rows, which Jamf Pro asks for (see the <strong>Jamf Pro</strong> tab below, step&nbsp;1). Use these values when your MDM makes you build the content filter / system extension / PPPC payloads in its own UI, or to check an existing profile. They match the Quilr Inc signer (Team ID <code>H63DCJ68WV</code>, agent 1.3.219 and later).</p>
 
       <h4>Network filter (<code>com.apple.webcontent-filter</code>)</h4>
       <div class="table-wrap"><table>
@@ -95,13 +95,15 @@
           <tr><td>Filter type</td><td><code>FilterType</code></td><td><code>Plugin</code></td></tr>
           <tr><td>Filter name</td><td><code>UserDefinedName</code></td><td><code>Quilr — Network Monitor</code></td></tr>
           <tr><td>App bundle identifier</td><td><code>PluginBundleID</code></td><td><code>ai.quilr.endpoint.agent</code></td></tr>
-          <tr><td><strong>Network filter identifier</strong> (filter data provider bundle ID)</td><td><code>FilterDataProviderBundleIdentifier</code></td><td><code>ai.quilr.endpoint.agent.extension</code></td></tr>
-          <tr><td><strong>Network filter designated requirement</strong></td><td><code>FilterDataProviderDesignatedRequirement</code></td><td>See the block below</td></tr>
+          <tr><td><strong>Socket Filter Bundle Identifier</strong></td><td><code>FilterDataProviderBundleIdentifier</code></td><td><code>ai.quilr.endpoint.agent.extension</code></td></tr>
+          <tr><td><strong>Socket Filter Designated Requirement</strong></td><td><code>FilterDataProviderDesignatedRequirement</code></td><td>See the block below</td></tr>
+          <tr><td><strong>Network Filter Bundle Identifier</strong></td><td><code>FilterPacketProviderBundleIdentifier</code></td><td><code>ai.quilr.endpoint.agent.extension</code></td></tr>
+          <tr><td><strong>Network Filter Designated Requirement</strong></td><td><code>FilterPacketProviderDesignatedRequirement</code></td><td>See the block below (same string)</td></tr>
           <tr><td>Filter sockets</td><td><code>FilterSockets</code></td><td><code>true</code></td></tr>
           <tr><td>Filter packets</td><td><code>FilterPackets</code></td><td><code>true</code></td></tr>
         </tbody>
       </table></div>
-      <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>network filter · designated requirement</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
+      <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>socket and network filter · designated requirement</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>identifier "ai.quilr.endpoint.agent.extension" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = H63DCJ68WV</code></pre></div>
 
       <h4>System extension policy (<code>com.apple.system-extension-policy</code>)</h4>
@@ -297,7 +299,17 @@ exit 0</code></pre></div>
               <li><strong>PPPC</strong> — grants <code>SystemPolicyAllFiles</code> + <code>SystemPolicyAppData</code> to <code>ai.quilr.endpoint.agent</code> (<code>/Applications/QuilrAIProxy.app</code>)</li>
               <li><strong>Network Extension</strong> — activates the system extension &amp; content filter</li>
             </ul>
-            <p>Building a Content Filter payload in Jamf instead? Use the network filter identifier and designated requirement from <a href="#mac-profile-values">macOS profile values</a>.</p>
+            <div class="callout note"><span class="ico">📝</span><div><span class="ct">One extra step in Jamf Pro for now</span> After you upload <code>quilrai-endpoint.mobileconfig</code>, open its <strong>Content Filter</strong> payload. Leave <strong>Socket Filter</strong> and <strong>Network Filter</strong> enabled, fill in these four fields, then save:
+              <ul>
+                <li><strong>Socket Filter Bundle Identifier:</strong> <code>ai.quilr.endpoint.agent.extension</code></li>
+                <li><strong>Socket Filter Designated Requirement:</strong> the requirement below</li>
+                <li><strong>Network Filter Bundle Identifier:</strong> <code>ai.quilr.endpoint.agent.extension</code></li>
+                <li><strong>Network Filter Designated Requirement:</strong> the same requirement</li>
+              </ul>
+              An updated profile that fills these in is on the way; this step will be removed then.</div></div>
+            <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>socket and network filter · designated requirement</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
+<pre><code>identifier "ai.quilr.endpoint.agent.extension" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = H63DCJ68WV</code></pre></div>
+            <p>Building the Content Filter payload in Jamf from scratch? Use the values in <a href="#mac-profile-values">macOS profile values</a>.</p>
             <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>verify</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>profiles list | grep -i quilr   <span class="c"># expect 1 entry</span>
 security find-certificate -a /Library/Keychains/System.keychain | grep -i quilr   <span class="c"># root + intermediate</span></code></pre></div>
