@@ -130,9 +130,10 @@
       <div class="callout warn"><span class="ico">⚠️</span><div><span class="ct">Paste the requirement strings exactly</span> macOS silently ignores a filter or PPPC entry whose requirement does not match the signed binary. Old profiles built for Team ID <code>W8FHSH4RM5</code> (<code>ai.quilr.agent.sentinel*</code>) do not cover the current build. To confirm against an installed Mac: <code>codesign -dr - /Applications/QuilrAIProxy.app</code>.</div></div>
 
       <h2 id="mac-preinstall">macOS pre-install script</h2>
-      <p>Every macOS tab below uses the same pre-install script — the bundle&rsquo;s <code>intune-preinstall.sh.template</code>. Before pasting it into your MDM, check the two values at the top:</p>
+      <p>Every macOS tab below uses the same pre-install script — the bundle&rsquo;s <code>intune-preinstall.sh.template</code>. Before pasting it into your MDM, check the values at the top:</p>
       <ul>
         <li><code>TENANT_ID</code> — your tenant UUID (from Quilr support).</li>
+        <li><code>OAUTH_PROVIDER</code> — how your users sign in: <code>microsoft</code> (default) or <code>google</code>.</li>
         <li><code>ENV_NAME</code> — filled in automatically from the <strong>Environment</strong> selector at the top of the page. A known value installs <strong>offline</strong> (<code>discover_skip: true</code>, backend and DLP URLs written into the hand-off file). Leave it empty (<code>""</code>) to use online discovery instead.</li>
       </ul>
       <div class="table-wrap" data-env-static><table>
@@ -186,7 +187,7 @@
             <div class="table-wrap"><table>
               <thead><tr><th>Field</th><th>Value</th></tr></thead>
               <tbody>
-                <tr><td>Install</td><td><code>msiexec /i "quilrai-endpoint-agent.msi" /qn /norestart TENANTID=&lt;TENANT-ID&gt;</code></td></tr>
+                <tr><td>Install</td><td><code>msiexec /i "quilrai-endpoint-agent.msi" /qn /norestart TENANTID=&lt;TENANT-ID&gt;</code><br>Google sign-in: add <code>AGENTENV="OAUTH_PROVIDER=google"</code> (see <a href="../Step%203%20-%20Manual%20Installation/index.html#sign-in-provider">Step 3 · Sign-in provider</a>)</td></tr>
                 <tr><td>Uninstall</td><td><code>msiexec /x "{QUILR-MSI-PRODUCT-CODE}" /qn /norestart</code></td></tr>
                 <tr><td>Install behavior</td><td>System</td></tr>
                 <tr><td>Device restart</td><td>No specific action</td></tr>
@@ -234,6 +235,7 @@ set -u
 <span class="c"># ── EDIT THESE ───────────────────────────────────────────────────────────────</span>
 TENANT_ID="<span class="v">&lt;tenant_id&gt;</span>"   <span class="c"># your tenant UUID</span>
 ENV_NAME="<span class="v" data-env-name>usprod</span>"                                   <span class="c"># usprod|preprod|secure|…  ("" = online/discovery)</span>
+OAUTH_PROVIDER="<span class="v">microsoft</span>"                                        <span class="c"># microsoft|google — match how your users sign in</span>
 <span class="c"># ─────────────────────────────────────────────────────────────────────────────</span>
 
 SUP="/Library/Application Support/QuilrAI"
@@ -265,12 +267,12 @@ if [[ -n "$B" &amp;&amp; -n "$D" ]]; then
 {
   "tenant_id": "$TENANT_ID",
   "discover_skip": true,
-  "env": { "QUILR_BACKEND_BASE_URL": "$B", "QUILR_DLP_ENDPOINT": "$D" }
+  "env": { "QUILR_BACKEND_BASE_URL": "$B", "QUILR_DLP_ENDPOINT": "$D", "OAUTH_PROVIDER": "$OAUTH_PROVIDER" }
 }
 EOF
   log "wrote $HANDOFF (offline: discover_skip=true, env=$ENV_NAME)"
 else
-  printf '{ "tenant_id": "%s", "discover_skip": false }\n' "$TENANT_ID" &gt; "$HANDOFF"
+  printf '{ "tenant_id": "%s", "discover_skip": false, "env": { "OAUTH_PROVIDER": "%s" } }\n' "$TENANT_ID" "$OAUTH_PROVIDER" &gt; "$HANDOFF"
   log "wrote $HANDOFF (online: discover_skip=false)"
 fi
 chmod 600 "$HANDOFF" 2&gt;/dev/null || true
@@ -317,6 +319,7 @@ set -u
 <span class="c"># ── EDIT THESE ───────────────────────────────────────────────────────────────</span>
 TENANT_ID="<span class="v">&lt;tenant_id&gt;</span>"   <span class="c"># your tenant UUID</span>
 ENV_NAME="<span class="v" data-env-name>usprod</span>"                                   <span class="c"># usprod|preprod|secure|…  ("" = online/discovery)</span>
+OAUTH_PROVIDER="<span class="v">microsoft</span>"                                        <span class="c"># microsoft|google — match how your users sign in</span>
 <span class="c"># ─────────────────────────────────────────────────────────────────────────────</span>
 
 SUP="/Library/Application Support/QuilrAI"
@@ -348,12 +351,12 @@ if [[ -n "$B" &amp;&amp; -n "$D" ]]; then
 {
   "tenant_id": "$TENANT_ID",
   "discover_skip": true,
-  "env": { "QUILR_BACKEND_BASE_URL": "$B", "QUILR_DLP_ENDPOINT": "$D" }
+  "env": { "QUILR_BACKEND_BASE_URL": "$B", "QUILR_DLP_ENDPOINT": "$D", "OAUTH_PROVIDER": "$OAUTH_PROVIDER" }
 }
 EOF
   log "wrote $HANDOFF (offline: discover_skip=true, env=$ENV_NAME)"
 else
-  printf '{ "tenant_id": "%s", "discover_skip": false }\n' "$TENANT_ID" &gt; "$HANDOFF"
+  printf '{ "tenant_id": "%s", "discover_skip": false, "env": { "OAUTH_PROVIDER": "%s" } }\n' "$TENANT_ID" "$OAUTH_PROVIDER" &gt; "$HANDOFF"
   log "wrote $HANDOFF (online: discover_skip=false)"
 fi
 chmod 600 "$HANDOFF" 2&gt;/dev/null || true
@@ -396,6 +399,7 @@ set -u
 <span class="c"># ── EDIT THESE ───────────────────────────────────────────────────────────────</span>
 TENANT_ID="<span class="v">&lt;tenant_id&gt;</span>"   <span class="c"># your tenant UUID</span>
 ENV_NAME="<span class="v" data-env-name>usprod</span>"                                   <span class="c"># usprod|preprod|secure|…  ("" = online/discovery)</span>
+OAUTH_PROVIDER="<span class="v">microsoft</span>"                                        <span class="c"># microsoft|google — match how your users sign in</span>
 <span class="c"># ─────────────────────────────────────────────────────────────────────────────</span>
 
 SUP="/Library/Application Support/QuilrAI"
@@ -427,12 +431,12 @@ if [[ -n "$B" &amp;&amp; -n "$D" ]]; then
 {
   "tenant_id": "$TENANT_ID",
   "discover_skip": true,
-  "env": { "QUILR_BACKEND_BASE_URL": "$B", "QUILR_DLP_ENDPOINT": "$D" }
+  "env": { "QUILR_BACKEND_BASE_URL": "$B", "QUILR_DLP_ENDPOINT": "$D", "OAUTH_PROVIDER": "$OAUTH_PROVIDER" }
 }
 EOF
   log "wrote $HANDOFF (offline: discover_skip=true, env=$ENV_NAME)"
 else
-  printf '{ "tenant_id": "%s", "discover_skip": false }\n' "$TENANT_ID" &gt; "$HANDOFF"
+  printf '{ "tenant_id": "%s", "discover_skip": false, "env": { "OAUTH_PROVIDER": "%s" } }\n' "$TENANT_ID" "$OAUTH_PROVIDER" &gt; "$HANDOFF"
   log "wrote $HANDOFF (online: discover_skip=false)"
 fi
 chmod 600 "$HANDOFF" 2&gt;/dev/null || true
