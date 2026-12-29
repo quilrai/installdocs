@@ -92,6 +92,15 @@
         first TLS handshake with the Quilr control plane succeeds.</div>
       </div>
 
+      <div class="callout note" id="sign-in-provider">
+        <span class="ico">👤</span>
+        <div><span class="ct">Sign-in provider</span>
+        The agent asks users to sign in with <strong>Microsoft</strong> by default. If your users sign in with <strong>Google</strong>,
+        set the provider to <code>google</code> when you install: on Windows add <code>AGENTENV="OAUTH_PROVIDER=google"</code> to the
+        <code>msiexec</code> command; on macOS set <code>OAUTH_PROVIDER="google"</code> in the pre-install script. Supported values:
+        <code>microsoft</code> (default) and <code>google</code>.</div>
+      </div>
+
       <div class="tabs">
         <div class="tab-btns">
           <button class="tab-btn active" data-tab="mac"> macOS · Terminal</button>
@@ -194,7 +203,7 @@ sudo security add-trusted-cert -d -r trustAsRoot \
             </div>
             <details class="fallback">
               <summary>Pre-seed the Tenant ID instead (skip the prompt)</summary>
-              <p>Use the bundle&rsquo;s pre-install script (<code>intune-preinstall.sh.template</code>). Save it as <code>stage-tenant.sh</code>, set <code>TENANT_ID</code> at the top (<code>ENV_NAME</code> follows the <strong>Environment</strong> selector at the top of the page; see <a href="../Step%205%20-%20Installing%20using%20MDM/index.html#mac-preinstall">Step 5 · macOS pre-install script</a> for the values), then run it before installing:</p>
+              <p>Use the bundle&rsquo;s pre-install script (<code>intune-preinstall.sh.template</code>). Save it as <code>stage-tenant.sh</code>, set <code>TENANT_ID</code> and <code>OAUTH_PROVIDER</code> at the top (<code>ENV_NAME</code> follows the <strong>Environment</strong> selector at the top of the page; see <a href="../Step%205%20-%20Installing%20using%20MDM/index.html#mac-preinstall">Step 5 · macOS pre-install script</a> for the values), then run it before installing:</p>
               <div class="code" data-env-static>
                 <div class="code-head"><span class="label"><span class="dot"></span>bash · stage-tenant.sh</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>#!/bin/bash
@@ -205,6 +214,7 @@ set -u
 <span class="c"># ── EDIT THESE ───────────────────────────────────────────────────────────────</span>
 TENANT_ID="<span class="v">&lt;tenant_id&gt;</span>"   <span class="c"># your tenant UUID</span>
 ENV_NAME="<span class="v" data-env-name>usprod</span>"                                   <span class="c"># usprod|preprod|secure|…  ("" = online/discovery)</span>
+OAUTH_PROVIDER="<span class="v">microsoft</span>"                                        <span class="c"># microsoft|google — match how your users sign in</span>
 <span class="c"># ─────────────────────────────────────────────────────────────────────────────</span>
 
 SUP="/Library/Application Support/QuilrAI"
@@ -236,12 +246,12 @@ if [[ -n "$B" &amp;&amp; -n "$D" ]]; then
 {
   "tenant_id": "$TENANT_ID",
   "discover_skip": true,
-  "env": { "QUILR_BACKEND_BASE_URL": "$B", "QUILR_DLP_ENDPOINT": "$D" }
+  "env": { "QUILR_BACKEND_BASE_URL": "$B", "QUILR_DLP_ENDPOINT": "$D", "OAUTH_PROVIDER": "$OAUTH_PROVIDER" }
 }
 EOF
   log "wrote $HANDOFF (offline: discover_skip=true, env=$ENV_NAME)"
 else
-  printf '{ "tenant_id": "%s", "discover_skip": false }\n' "$TENANT_ID" &gt; "$HANDOFF"
+  printf '{ "tenant_id": "%s", "discover_skip": false, "env": { "OAUTH_PROVIDER": "%s" } }\n' "$TENANT_ID" "$OAUTH_PROVIDER" &gt; "$HANDOFF"
   log "wrote $HANDOFF (online: discover_skip=false)"
 fi
 chmod 600 "$HANDOFF" 2&gt;/dev/null || true
@@ -409,6 +419,11 @@ Expand-Archive $env:TEMP\quilr-win.zip -DestinationPath C:\Staging\Quilr -Force<
               <div class="code">
                 <div class="code-head"><span class="label"><span class="dot"></span>PowerShell (admin)</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>msiexec /i "C:\Staging\Quilr\quilrai-endpoint-agent.msi" /qn /norestart TENANTID=<span class="v">&lt;TENANT-ID&gt;</span></code></pre>
+              </div>
+              <p>If your users sign in with Google (see <a href="#sign-in-provider">Sign-in provider</a>):</p>
+              <div class="code">
+                <div class="code-head"><span class="label"><span class="dot"></span>PowerShell (admin) · Google sign-in</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
+<pre><code>msiexec /i "C:\Staging\Quilr\quilrai-endpoint-agent.msi" /qn /norestart TENANTID=<span class="v">&lt;TENANT-ID&gt;</span> AGENTENV="OAUTH_PROVIDER=google"</code></pre>
               </div>
             </details>
           </div>
