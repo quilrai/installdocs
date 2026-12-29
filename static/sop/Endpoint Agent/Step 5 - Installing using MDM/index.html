@@ -164,15 +164,15 @@
 
           <div class="part">
             <div class="part-head"><span class="part-badge">1</span><h3>Stage &amp; package the MSI</h3></div>
-            <p>Download <code>quilr-endpoint-agent-win-install-bundle.zip</code> (contains both <code>.crt</code> files and <code>quilr-endpoint-agent.msi</code>), then wrap with the Win32 Content Prep Tool:</p>
+            <p>Download <code>quilr-endpoint-agent-win-install-bundle.zip</code> (contains <code>quilrai-endpoint-agent.msi</code> and its checksum; the MSI installs the Quilr CAs), then wrap with the Win32 Content Prep Tool:</p>
             <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>cmd</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
-<pre><code>IntuneWinAppUtil.exe -c C:\Staging\Quilr -s quilr-endpoint-agent.msi -o C:\Staging\Out</code></pre></div>
-            <p>This produces <code>quilr-endpoint-agent.intunewin</code>.</p>
+<pre><code>IntuneWinAppUtil.exe -c C:\Staging\Quilr -s quilrai-endpoint-agent.msi -o C:\Staging\Out</code></pre></div>
+            <p>This produces <code>quilrai-endpoint-agent.intunewin</code>.</p>
           </div>
 
           <div class="part">
             <div class="part-head"><span class="part-badge">2</span><h3>Deploy CA certificates (optional)</h3></div>
-            <p>The MSI installs the CAs automatically — create these profiles only for pre-deployment trust or central rotation. <strong>Devices → Configuration → Create policy</strong>, platform <em>Windows 10 and later</em>, profile type <em>Trusted certificate</em>:</p>
+            <p>The MSI installs the CAs automatically — create these profiles only for pre-deployment trust or central rotation. The Windows zip has no <code>.crt</code> files; use the ones in the macOS bundle&rsquo;s <code>certs/</code> folder (same certificates). <strong>Devices → Configuration → Create policy</strong>, platform <em>Windows 10 and later</em>, profile type <em>Trusted certificate</em>:</p>
             <ul>
               <li>&ldquo;Quilr Root CA&rdquo; → upload <code>quilr-root-ca.crt</code> → store <em>Computer certificate store – Root</em></li>
               <li>&ldquo;Quilr Intermediate CA&rdquo; → upload <code>quilr-ea-intermediate-ca.crt</code> → store <em>Computer certificate store – Intermediate</em></li>
@@ -186,7 +186,7 @@
             <div class="table-wrap"><table>
               <thead><tr><th>Field</th><th>Value</th></tr></thead>
               <tbody>
-                <tr><td>Install</td><td><code>msiexec /i "quilr-endpoint-agent.msi" /qn /norestart TENANTID=&lt;TENANT-ID&gt;</code></td></tr>
+                <tr><td>Install</td><td><code>msiexec /i "quilrai-endpoint-agent.msi" /qn /norestart TENANTID=&lt;TENANT-ID&gt;</code></td></tr>
                 <tr><td>Uninstall</td><td><code>msiexec /x "{QUILR-MSI-PRODUCT-CODE}" /qn /norestart</code></td></tr>
                 <tr><td>Install behavior</td><td>System</td></tr>
                 <tr><td>Device restart</td><td>No specific action</td></tr>
@@ -224,7 +224,7 @@
 
           <div class="part">
             <div class="part-head"><span class="part-badge">2</span><h3>PKG app with pre-install script</h3></div>
-            <p><strong>Apps → Add → macOS app (PKG)</strong>, upload <code>quilr-endpoint-agent-installer.pkg</code>. In the <em>Pre-install script</em> section, inject the tenant config:</p>
+            <p><strong>Apps → Add → macOS app (PKG)</strong>, upload <code>quilrai-endpoint-&lt;version&gt;.pkg</code>. In the <em>Pre-install script</em> section, inject the tenant config:</p>
             <div class="code" data-env-static><div class="code-head"><span class="label"><span class="dot"></span>bash · pre-install</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>#!/bin/bash
 <span class="c"># stage-tenant.sh — pre-stage the QuilrAI tenant so the pkg installs silently.</span>
@@ -363,7 +363,7 @@ exit 0</code></pre></div>
             <p>Set <code>TENANT_ID</code> and <code>ENV_NAME</code> — see <a href="#mac-preinstall">macOS pre-install script</a>.</p>
             <h4>Package &amp; policy</h4>
             <ol>
-              <li><strong>Settings → Computer Management → Packages → New</strong> → upload <code>quilr-endpoint-agent-installer.pkg</code> (category &ldquo;Endpoint Security,&rdquo; priority 10)</li>
+              <li><strong>Settings → Computer Management → Packages → New</strong> → upload <code>quilrai-endpoint-&lt;version&gt;.pkg</code> (category &ldquo;Endpoint Security,&rdquo; priority 10)</li>
               <li><strong>Computers → Policies → New</strong> → &ldquo;Install Quilr Endpoint Agent&rdquo;</li>
               <li>Triggers: <em>Recurring Check-in</em> + <em>Enrollment Complete</em>; frequency <em>Once per computer</em></li>
               <li>Packages tab: add installer, action = Install; attach the pre-install script with Priority = <em>Before</em></li>
@@ -483,7 +483,7 @@ exit 0</code></pre></div>
 
           <div class="part">
             <div class="part-head"><span class="part-badge">3</span><h3>Deploy CA certificates (optional)</h3></div>
-            <p>The MSI writes the CAs automatically. To pre-stage them: <strong>Configurations → Add Configuration → Computer → Custom Script</strong>, name &ldquo;Quilr CA Trust,&rdquo; associate both <code>.crt</code> files:</p>
+            <p>The MSI writes the CAs automatically. To pre-stage them: <strong>Configurations → Add Configuration → Computer → Custom Script</strong>, name &ldquo;Quilr CA Trust,&rdquo; associate both <code>.crt</code> files (the Windows zip has none; use the ones in the macOS bundle&rsquo;s <code>certs/</code> folder, which are the same certificates):</p>
             <div class="code"><div class="code-head"><span class="label"><span class="dot"></span>batch</span><button class="copy-btn" data-label="Copy"><span class="cl">Copy</span></button></div>
 <pre><code>certutil -addstore -f Root "%~dp0quilr-root-ca.crt"
 certutil -addstore -f CA   "%~dp0quilr-ea-intermediate-ca.crt"</code></pre></div>
